@@ -11,6 +11,8 @@ import { UserService } from '../shared/user.service';
 import { HierarchyManagementService } from '../hierarchy-management.service';
 import { TreediagramService } from '../treediagram.service';
 import { toInteger } from '@ng-bootstrap/ng-bootstrap/util/util';
+import { forkJoin, Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 declare var $: any;
 
 export interface FormData {
@@ -24,7 +26,10 @@ export interface nodeData{
   levelID:number;
   nodeID:number;
   nodeName:string;
-  nodeParentD:number;
+  nodeParentD:number | null;
+  roleID:number;
+  totalCaptured:number;
+  totalForms:number;
   nonFacilityCaptured:number;
   periodStatus:number;
   provinceCaptureID:number;
@@ -254,17 +259,100 @@ export class FormCaptureComponent implements OnInit {
         this.spinner.show();
         this.userLocation=location;
           this.service.getFormCaptureCountPerLocation(location,this.userDetail.formData.userID).subscribe(result => {
-            this.data =  result;
-          
-            console.log(this.data);
-            if(this.data.length>0){
-              this.userLocationLevel=this.data[0].levelID;
-              this.PeriodStatus=this.data[0].periodStatus;
-              this.NonFacilityCaptured=this.data[0].nonFacilityCaptured;
-            }
+            this.getRolesWithAvailableCaptureForms(result).subscribe(availableRoleIDs => {
+              this.data = result;
+              this.setTotalCapturedByLocation(result, availableRoleIDs);
+              console.log(this.data);
+              if(this.data.length>0){
+                this.userLocationLevel=this.data[0].levelID;
+                this.PeriodStatus=this.data[0].periodStatus;
+                this.NonFacilityCaptured=this.data[0].nonFacilityCaptured;
+              }
+              this.spinner.hide();
+            }, err => {
+              console.error('Unable to load forms available for location roles.', err);
+              this.spinner.hide();
+            });
+          }, err => {
+            console.error('Unable to load form capture counts by location.', err);
             this.spinner.hide();
-          });                           
+          });
+      }, err => {
+        console.error('Unable to load the user location hierarchy.', err);
+        this.spinner.hide();
       });
+  }
+
+  private setTotalCapturedByLocation(data: nodeData[], availableRoleIDs: Set<number>): void {
+    const nodesByID = new Map(data.map(node => [node.nodeID, node]));
+    data.forEach(node => {
+      node.totalCaptured = 0;
+      node.totalForms = 0;
+    });
+
+    data.filter(node => node.levelID === 4264 || node.nodeParentD != null).forEach(formNode => {
+      let currentNode: nodeData | undefined = formNode;
+      const visited = new Set<number>();
+
+      while (currentNode && !visited.has(currentNode.nodeID)) {
+        visited.add(currentNode.nodeID);
+        currentNode.totalForms += 1;
+        currentNode = nodesByID.get(currentNode.nodeParentD);
+      }
+    });
+
+    this.getCountedFormNodes(data, availableRoleIDs).filter(node => this.isFormCaptured(node)).forEach(formNode => {
+      let currentNode: nodeData | undefined = formNode;
+      const visited = new Set<number>();
+
+      while (currentNode && !visited.has(currentNode.nodeID)) {
+        visited.add(currentNode.nodeID);
+        currentNode.totalCaptured += 1;
+        currentNode = nodesByID.get(currentNode.nodeParentD);
+      }
+    });
+  }
+
+  private getCountedFormNodes(data: nodeData[], availableRoleIDs: Set<number>): nodeData[] {
+    return data.filter(node => this.hasAvailableCaptureForm(node, availableRoleIDs));
+  }
+
+  private hasAvailableCaptureForm(node: nodeData, availableRoleIDs: Set<number>): boolean {
+    return availableRoleIDs.has(Number(node.roleID))
+      && (node.levelID === 4261 || node.levelID === 4262 || node.levelID === 4263 || node.levelID === 4264);
+  }
+
+  private getRolesWithAvailableCaptureForms(data: nodeData[]): Observable<Set<number>> {
+    const roleIDs = Array.from(new Set(
+      data.map(node => Number(node.roleID)).filter(roleID => roleID > 0)
+    ));
+    const requests = [
+      this.service.getPublishedListOfForms(),
+      ...roleIDs.map(roleID => this.userService.getFormsRole(roleID))
+    ];
+
+    return forkJoin(requests).pipe(map((results: any[]) => {
+      const publishedFormIDs = new Set<number>(
+        results[0].map((form: any) => Number(form.formID))
+      );
+      const availableRoleIDs = new Set<number>();
+
+      roleIDs.forEach((roleID, index) => {
+        const roleForms = results[index + 1];
+        if (roleForms.some((formRole: any) =>
+          formRole.capture === true && publishedFormIDs.has(Number(formRole.id))
+        )) {
+          availableRoleIDs.add(roleID);
+        }
+      });
+
+      return availableRoleIDs;
+    }));
+  }
+
+  private isFormCaptured(node: nodeData): boolean {
+    const captureID = node.levelID === 4261 ? node.provinceCaptureID : node.captureID;
+    return captureID > 0;
   }
 
   showNotification(from: any, align: any, message: any, title: any, type: string) {

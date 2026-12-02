@@ -75,3 +75,25 @@
 
     button.btn[disabled] { 
         background: grey; }
+
+.beneficiary-toolbar {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 65%;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+.file-field {
+  flex: 1 1 auto;
+  min-width: 300px;
+  width: auto;
+  margin: 0;
+}

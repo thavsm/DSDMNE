@@ -109,4 +109,30 @@
 }
 
 button.btn[disabled] { 
-  background: grey; }
+  background: grey; 
+}
+
+.field-types-scroll {
+  height: 400px;
+  overflow-y: scroll;
+  overflow-x: hidden;
+  scrollbar-width: auto;
+  scrollbar-color: #777 #eee;
+}
+
+.field-types-scroll::-webkit-scrollbar {
+  width: 24px;
+}
+
+.field-types-scroll::-webkit-scrollbar-track {
+  background: #eee;
+}
+
+.field-types-scroll::-webkit-scrollbar-thumb {
+  background: #777;
+  border-radius: 12px;
+}
+
+.field-types-scroll::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}

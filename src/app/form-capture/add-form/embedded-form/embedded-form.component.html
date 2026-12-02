@@ -11,8 +11,62 @@
             <!-- <button mat-button value="createForm" [disabled]="hideButton" class="btn btn-sm btn-primary"
             (click)="createForm()">Add Beneficiary</button> -->
             <div class="button-overlay" [hidden]="!hideButton" (click)="showDisabledButtonAlert()"></div>
-<button mat-button value="createForm" [disabled]="hideButton" class="btn btn-sm btn-primary"
-        (click)="createForm()">Add Beneficiary</button>
+            
+            <div class="beneficiary-toolbar">
+              <button mat-button value="createForm" [disabled]="hideButton" class="btn btn-sm btn-primary"
+                (click)="createForm()">Add Beneficiary
+              </button>
+
+              <div class="toolbar-actions">
+                <button mat-icon-button (click)="downloadExcel()">
+                  <mat-icon class="mat-14" matTooltip="">download</mat-icon>
+                </button>
+
+                <mat-form-field class="file-field">
+                  <div style="text-align: center;">
+                    <mat-toolbar>
+                      <input
+                        matInput
+                        readonly
+                        [value]="selectedFileName || 'Choose File(Max Size:30MB)'"
+                        style="font-size: small;"
+                      />
+
+                      <button
+                        mat-button
+                        class="btn btn-sm btn-primary"
+                        type="button"
+                        [disabled]="isValidatingFile || isUploadingFile"
+                        (click)="fileInput.click()">
+                        Select
+                      </button>
+                    </mat-toolbar>
+
+                    <input
+                      type="file"
+                      #fileInput
+                      id="uploadFile"
+                      name="uploadFile"
+                      accept=".xlsx"
+                      (change)="onFileSelected($event)"
+                      hidden
+                    />
+
+                    <div id="hidden_upload_item" style="display: none;"></div>
+                  </div>
+                </mat-form-field>
+
+                <button
+                  mat-button
+                  class="btn btn-sm btn-primary"
+                  type="button"
+                  [disabled]="!headersValid || isValidatingFile || isUploadingFile"
+                  (click)="uploadBeneficiariesFromExcel()">
+                  {{ isUploadingFile ? 'Uploading...' : 'Upload' }}
+                </button>
+              </div>
+            </div>
+
             <hr>
             <kendo-grid [kendoGridBinding]="gridView" [pageSize]="pageSize" [pageable]="true" [height]="320" [filterable]="true"
             [sortable]="true" [resizable]="true"  (pageChange)="onPageChange($event)">
@@ -75,4 +129,5 @@
 </div> -->
 
 <ngx-spinner bdColor="rgba( 237, 237, 237,0.8)" size="medium" color="black" type="ball-scale-multiple">
-<p style="font-size: 20px; color: black"></p>
+  <p style="font-size: 20px; color: black">Processing...</p>
+</ngx-spinner>

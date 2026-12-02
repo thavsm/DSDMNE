@@ -116,7 +116,11 @@ export class FormDesignerComponent implements OnInit {
 
     sectionList: any = [];
 
-    groupSectionList: any[];
+    filteredSectionList: any[] = [];
+
+    groupSectionList: any[] = [];
+
+    filteredGroupSectionList: any[] = [];
 
     fieldList: any[] = [];
   
@@ -5350,6 +5354,9 @@ export class FormDesignerComponent implements OnInit {
                 merge(this.sectionList, sections);
                 merge(this.groupSectionList, sections);
             }
+
+            this.filteredSectionList = this.sectionList.slice();
+            this.filteredGroupSectionList = this.groupSectionList.slice();
         });
     }
 
@@ -5369,6 +5376,27 @@ export class FormDesignerComponent implements OnInit {
         this.spinner.show();
         this.service.getFormFieldsPerPage(this.formData.formID, pageGUID).subscribe(data => {
             this.formDesign = data;
+            /*this.formDesign = data.map(field => ({
+                ...field,
+                group: field.group || {
+                    groupGUID: field.groupGUID || 'string',
+                    name: '',
+                    isRequired: true,
+                    pageGUID: field.pageGUID || '',
+                    parentGroupID: 0,
+                    type: '',
+                    dataTableGroup: ''
+                },
+                fieldStyles: Array.isArray(field.fieldStyles) && field.fieldStyles[0]
+                    ? field.fieldStyles
+                    : [{
+                        fieldStyleID: 0,
+                        width: 760,
+                        height: 24,
+                        cssClass: 'linear-gradient(147deg, #f9fcff 0%, #dee4ea 74%)'
+                    }]
+            }));*/
+
             this.formDesign.forEach(field => {
                 if (field.fieldType.value == 'plaintext' || field.fieldType.value == 'number' || field.fieldType.value == 'decimal' || field.fieldType.value == 'EmailAddress' || field.fieldType.value == 'Alphanumeric' || field.fieldType.value == 'plainalpha') {
                     this.fieldList.push(field);

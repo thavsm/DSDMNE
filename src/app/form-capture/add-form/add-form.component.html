@@ -276,7 +276,7 @@
                                     <mat-panel-description></mat-panel-description>
                                 </mat-expansion-panel-header>
 
-                                <ng-container *ngFor="let sectionItem of item.groupGUID;let i= index"
+                                <ng-container *ngFor="let sectionItem of asArray(item.groupGUID);let i= index"
                                     style="background-color: white;text-align: left;height: 100px;font-weight: bold;">
                                     <!-- Time Type -->
                                     <ng-container
@@ -455,7 +455,7 @@
                                                     <th style="text-align:center">Value Two</th>
                                                     <th>No.</th>
                                                 </tr>
-                                                <tr *ngFor="let dataItem of sectionItem.groupTableList;let i=index"
+                                                <tr *ngFor="let dataItem of asArray(sectionItem.groupTableList);let i=index"
                                                     [class.active]="i == HighlightRow">
                                                     <td style="width: 10px;">
                                                         <mat-icon class="mat-18"
@@ -475,7 +475,7 @@
                                             </table>
 
                                             <ng-container
-                                                *ngFor="let subsectionItem of sectionItem.groupGUID;let i= index"
+                                                *ngFor="let subsectionItem of asArray(sectionItem.groupGUID);let i= index"
                                                 style="background-color: white;text-align: left;height: 100px;font-weight: bold;">
 
                                                 <!-- subSection Type -->
@@ -876,7 +876,7 @@
                                                         [(ngModel)]=subsectionItem.data class="radio" matInput
                                                         aria-label="Select an option">
                                                         <mat-radio-button style="color: black;"
-                                                            *ngFor="let list of subsectionItem.listValue"
+                                                            *ngFor="let list of asListOptions(subsectionItem.listValue)"
                                                             [value]="list.value">
                                                             {{list.name}} &nbsp;
                                                         </mat-radio-button>
@@ -918,7 +918,7 @@
                                                         </div>
                                                     </div>
                                                     <div style="height: 5px;"></div>
-                                                    <p *ngFor="let list of subsectionItem.listValue; let i = index"
+                                                    <p *ngFor="let list of asListOptions(subsectionItem.listValue); let i = index"
                                                         class="checkbox">
                                                         <mat-checkbox (blur)="checkInfo()"
                                                             [(ngModel)]=subsectionItem.data>
@@ -1100,7 +1100,7 @@ z
                                                         <mat-label>Select a option</mat-label>
                                                         <mat-select name="list" (blur)="checkInfo()"
                                                             [(ngModel)]=subsectionItem.data panelClass="myPanelClass">
-                                                            <mat-option *ngFor="let list of subsectionItem.listValue"
+                                                            <mat-option *ngFor="let list of asListOptions(subsectionItem.listValue)"
                                                                 style="color: black;" [value]="list.name">
                                                                 {{list.name}}
                                                             </mat-option>
@@ -1147,7 +1147,7 @@ z
                                                         <mat-select name="list" (blur)="checkInfo()"
                                                             [(ngModel)]=subsectionItem.data panelClass="myPanelClass"
                                                             [compareWith]="compareFn" multiple>
-                                                            <mat-option *ngFor="let list of subsectionItem.listValue"
+                                                            <mat-option *ngFor="let list of asListOptions(subsectionItem.listValue)"
                                                                 style="color: black;" [value]="list">
                                                                 {{list.name}}
                                                             </mat-option>
@@ -1180,7 +1180,7 @@ z
                                             </mat-expansion-panel-header>
 
                                             <ng-container
-                                                *ngFor="let subSectionItem of sectionItem.groupGUID;let j= index"
+                                                *ngFor="let subSectionItem of asArray(sectionItem.groupGUID);let j= index"
                                                 style="background-color: white;text-align: left;height: 100px;font-weight: bold;">
                                                 <!-- Time Type -->
                                                 <ng-container
@@ -1588,7 +1588,7 @@ z
                                                         (change)="setSubSectionValue(subSectionItem.fieldName,subSectionItem.data)"
                                                         matInput aria-label="Select an option">
                                                         <mat-radio-button style="color: black;"
-                                                            *ngFor="let list of subSectionItem.listValue"
+                                                            *ngFor="let list of asListOptions(subSectionItem.listValue)"
                                                             [value]="list.value">
                                                             {{list.name}} &nbsp;
                                                         </mat-radio-button>
@@ -1630,7 +1630,7 @@ z
                                                         </div>
                                                     </div>
                                                     <div style="height: 5px;"></div>
-                                                    <p *ngFor="let list of subSectionItem.listValue; let i = index"
+                                                    <p *ngFor="let list of asListOptions(subSectionItem.listValue); let i = index"
                                                         class="checkbox">
                                                         <mat-checkbox (blur)="checkInfo()"
                                                             [(ngModel)]=subSectionItem.data
@@ -1819,7 +1819,7 @@ z
                                                     <mat-label>Select a option</mat-label>
                                                     <mat-select name="list" (blur)="checkInfo()"
                                                         [(ngModel)]=subSectionItem.data panelClass="myPanelClass">
-                                                        <mat-option *ngFor="let list of subSectionItem.listValue"
+                                                        <mat-option *ngFor="let list of asListOptions(subSectionItem.listValue)"
                                                             style="color: black;" [value]="list.name">
                                                             {{list.name}}
                                                         </mat-option>
@@ -1866,7 +1866,7 @@ z
                                                         <mat-select name="list" (blur)="checkInfo()"
                                                             [(ngModel)]=subSectionItem.data panelClass="myPanelClass"
                                                             [compareWith]="compareFn" multiple>
-                                                            <mat-option *ngFor="let list of subSectionItem.listValue"
+                                                            <mat-option *ngFor="let list of asListOptions(subSectionItem.listValue)"
                                                                 style="color: black;" [value]="list">
                                                                 {{list.name}}
                                                             </mat-option>
@@ -2046,7 +2046,7 @@ z
                                         <mat-radio-group (blur)="checkInfo()" [(ngModel)]=sectionItem.data class="radio"
                                             matInput aria-label="Select an option">
                                             <mat-radio-button style="color: black;"
-                                                *ngFor="let list of sectionItem.listValue" [value]="list.value">
+                                                *ngFor="let list of asListOptions(sectionItem.listValue)" [value]="list.value">
                                                 {{list.name}} &nbsp;
                                             </mat-radio-button>
                                         </mat-radio-group>
@@ -2080,7 +2080,7 @@ z
                                             </div>
                                         </div>
                                         <div style="height: 5px;"></div>
-                                        <p *ngFor="let list of sectionItem.listValue; let i = index" class="checkbox">
+                                        <p *ngFor="let list of asListOptions(sectionItem.listValue); let i = index" class="checkbox">
                                             <mat-checkbox (blur)="checkInfo()" [(ngModel)]=sectionItem.data>
                                                 {{list.name}}
                                             </mat-checkbox>
@@ -2245,7 +2245,7 @@ z
                                         <mat-label>Select a option</mat-label>
                                         <mat-select name="list" (blur)="checkInfo()" [(ngModel)]=sectionItem.data
                                             panelClass="myPanelClass">
-                                            <mat-option *ngFor="let list of sectionItem.listValue"
+                                            <mat-option *ngFor="let list of asListOptions(sectionItem.listValue)"
                                                 style="color: black;" [value]="list.name">
                                                 {{list.name}}
                                             </mat-option>
@@ -2284,7 +2284,7 @@ z
                                             <mat-label>Select a option</mat-label>
                                             <mat-select name="list" (blur)="checkInfo()" [(ngModel)]=sectionItem.data
                                                 panelClass="myPanelClass" multiple [compareWith]="compareFn">
-                                                <mat-option *ngFor="let list of sectionItem.listValue"
+                                                <mat-option *ngFor="let list of asListOptions(sectionItem.listValue)"
                                                     style="color: black;" [value]="list">
                                                     {{list.name}}
                                                 </mat-option>
@@ -2317,7 +2317,7 @@ z
                                         <th> Value Two </th>
                                         <th> No. </th>
                                     </tr>
-                                    <tr *ngFor="let dataItem of item.groupTableList;let i=index"
+                                    <tr *ngFor="let dataItem of asArray(item.groupTableList);let i=index"
                                         [class.active]="i == HighlightRow">
                                         <td>
                                             <mat-icon class="mat-18"
@@ -2337,7 +2337,7 @@ z
                                     </tr>
                                 </table>
 
-                                <ng-container *ngFor="let sectionItem of item.groupGUID;let i= index"
+                                <ng-container *ngFor="let sectionItem of asArray(item.groupGUID);let i= index"
                                     style="background-color: white;text-align: left;height: 100px;font-weight: bold;">
                                     <!-- subSection Type -->
                                     <ng-container
@@ -2617,7 +2617,7 @@ z
                                         <mat-radio-group (blur)="checkInfo()" [(ngModel)]=sectionItem.data class="radio"
                                             matInput aria-label="Select an option">
                                             <mat-radio-button style="color: black;"
-                                                *ngFor="let list of sectionItem.listValue" [value]="list.value">
+                                                *ngFor="let list of asListOptions(sectionItem.listValue)" [value]="list.value">
                                                 {{list.name}} &nbsp;
                                             </mat-radio-button>
                                         </mat-radio-group>
@@ -2651,7 +2651,7 @@ z
                                             </div>
                                         </div>
                                         <div style="height: 5px;"></div>
-                                        <p *ngFor="let list of sectionItem.listValue; let i = index" class="checkbox">
+                                        <p *ngFor="let list of asListOptions(sectionItem.listValue); let i = index" class="checkbox">
                                             <mat-checkbox (blur)="checkInfo()" [(ngModel)]=sectionItem.data>
                                                 {{list.name}}
                                             </mat-checkbox>
@@ -2799,7 +2799,7 @@ z
                                         <mat-label>Select a option</mat-label>
                                         <mat-select name="list" (blur)="checkInfo()" [(ngModel)]=sectionItem.data
                                             panelClass="myPanelClass">
-                                            <mat-option *ngFor="let list of sectionItem.listValue"
+                                            <mat-option *ngFor="let list of asListOptions(sectionItem.listValue)"
                                                 style="color: black;" [value]="list.name">
                                                 {{list.name}}
                                             </mat-option>
@@ -2838,7 +2838,7 @@ z
                                             <mat-label>Select a option</mat-label>
                                             <mat-select name="list" (blur)="checkInfo()" [(ngModel)]=sectionItem.data
                                                 panelClass="myPanelClass" [compareWith]="compareFn" multiple>
-                                                <mat-option *ngFor="let list of sectionItem.listValue"
+                                                <mat-option *ngFor="let list of asListOptions(sectionItem.listValue)"
                                                     style="color: black;" [value]="list">
                                                     {{list.name}}
                                                 </mat-option>
@@ -2867,7 +2867,7 @@ z
                                     <mat-panel-description></mat-panel-description>
                                 </mat-expansion-panel-header>
 
-                                <ng-container *ngFor="let sectionItem of item.groupGUID;let i= index"
+                                <ng-container *ngFor="let sectionItem of asArray(item.groupGUID);let i= index"
                                     style="background-color: white;text-align: left;height: 100px;font-weight: bold;">
                                     <!-- Time Type -->
                                     <ng-container
@@ -3170,7 +3170,7 @@ z
                                         <mat-radio-group (blur)="checkInfo()" [(ngModel)]=sectionItem.data class="radio"
                                             matInput aria-label="Select an option">
                                             <mat-radio-button style="color: black;"
-                                                *ngFor="let list of sectionItem.listValue" [value]="list.value">
+                                                *ngFor="let list of asListOptions(sectionItem.listValue)" [value]="list.value">
                                                 {{list.name}} &nbsp;
                                             </mat-radio-button>
                                         </mat-radio-group>
@@ -3204,7 +3204,7 @@ z
                                             </div>
                                         </div>
                                         <div style="height: 5px;"></div>
-                                        <p *ngFor="let list of sectionItem.listValue; let i = index" class="checkbox">
+                                        <p *ngFor="let list of asListOptions(sectionItem.listValue); let i = index" class="checkbox">
                                             <mat-checkbox (blur)="checkInfo()" [(ngModel)]=sectionItem.data>
                                                 {{list.name}}
                                             </mat-checkbox>
@@ -3392,7 +3392,7 @@ z
                                             <mat-label>Select a option</mat-label>
                                             <mat-select name="list" (blur)="checkInfo()" [(ngModel)]=sectionItem.data
                                                 panelClass="myPanelClass">
-                                                <mat-option *ngFor="let list of sectionItem.listValue"
+                                                <mat-option *ngFor="let list of asListOptions(sectionItem.listValue)"
                                                     style="color: black;" [value]="list.name">
                                                     {{list.name}}
                                                 </mat-option>
@@ -3431,7 +3431,7 @@ z
                                             <mat-label>Select a option</mat-label>
                                             <mat-select name="list" (blur)="checkInfo()" [(ngModel)]=sectionItem.data
                                                 panelClass="myPanelClass" multiple [compareWith]="compareFn">
-                                                <mat-option *ngFor="let list of sectionItem.listValue"
+                                                <mat-option *ngFor="let list of asListOptions(sectionItem.listValue)"
                                                     style="color: black;" [value]="list">
                                                     {{list.name}}
                                                 </mat-option>
@@ -3535,7 +3535,7 @@ z
                             <div style="height: 5px;"></div>
                             <mat-radio-group (blur)="checkInfo()" [(ngModel)]=item.data class="radio"
                                 (focusout)="checkInfo()" matInput aria-label="Select an option">
-                                <mat-radio-button style="color: black;" *ngFor="let list of item.listValue"
+                                <mat-radio-button style="color: black;" *ngFor="let list of asListOptions(item.listValue)"
                                     [value]="list.value">
                                     {{list.name}} &nbsp;
                                 </mat-radio-button>
@@ -3569,7 +3569,7 @@ z
                                 </div>
                             </div>
                             <div style="height: 5px;"></div>
-                            <p *ngFor="let list of item.listValue; let i = index" class="checkbox" name="check">
+                            <p *ngFor="let list of asListOptions(item.listValue); let i = index" class="checkbox" name="check">
                                 <mat-checkbox name="list.name" (blur)="checkInfo()" [(ngModel)]=item.data>
                                     {{list.name}}
                                 </mat-checkbox>
@@ -3749,7 +3749,7 @@ z
                                 <mat-label>Select a option</mat-label>
                                 <mat-select (blur)="checkInfo()" [(ngModel)]=item.data [compareWith]="compareFn"
                                     panelClass="myPanelClass" multiple>
-                                    <mat-option *ngFor="let list of item.listValue" style="color: black;"
+                                    <mat-option *ngFor="let list of asListOptions(item.listValue)" style="color: black;"
                                         [value]="list">
                                         {{list.name}}
                                     </mat-option>
@@ -3786,7 +3786,7 @@ z
                         <mat-form-field appearance="outline">
                             <mat-label>Select a option</mat-label>
                             <mat-select (blur)="checkInfo()" [(ngModel)]=item.data panelClass="myPanelClass">
-                                <mat-option *ngFor="let list of item.listValue" style="color: black;"
+                                <mat-option *ngFor="let list of asListOptions(item.listValue)" style="color: black;"
                                 [value]="list.name">
                                     {{list.name}}
                                 </mat-option>

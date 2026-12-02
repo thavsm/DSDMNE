@@ -13,31 +13,57 @@
                     <div class="card-body">
 
                       <div class="row">
-                        <kendo-grid [kendoGridBinding]="userList" [pageSize]="10" [pageable]="true" [height]="700" 
-                          [filterable]="true" [sortable]="true" [groupable]="false">
+                        <div class="col-12 users-grid-toolbar" *ngIf="isSystemAdministrator">
+                          <button mat-raised-button color="warn" type="button"
+                            [disabled]="selectedUserCount === 0 || isDeletingUsers"
+                            (click)="deleteSelectedUsers()">
+                            Delete ({{ selectedUserCount }})
+                          </button>
+                        </div>
+                        <kendo-grid [kendoGridBinding]="userList" [pageSize]="10" [pageable]="true" [height]="800" 
+                          [filterable]="true" [sortable]="true" [groupable]="false" [rowClass]="rowCallback"
+                          [selectable]="{ enabled: !isDeletingUsers, checkboxOnly: true, mode: 'multiple' }"
+                          [kendoGridSelectBy]="'email'" [(selectedKeys)]="selectedKeys">
+
+                        <kendo-grid-checkbox-column [width]="2" [showSelectAll]="true">
+                        </kendo-grid-checkbox-column>
               
-                        <kendo-grid-column field="fullName" title="First Name" [width]="5">
+                        <kendo-grid-column field="fullName" title="First Name" [width]="4">
                         </kendo-grid-column>
               
                         <kendo-grid-column field="email" title="Email" [width]="5">
                         </kendo-grid-column>
 
-                        
-                        <kendo-grid-column field="provinceName" title="Province" [width]="5">
+                        <kendo-grid-column field="provinceName" title="Province" [width]="3">
                         </kendo-grid-column>
-                        
-                        
+
+                        <kendo-grid-column field="districtName" title="District" [width]="4">
+                        </kendo-grid-column>
+
                         <kendo-grid-column field="roleName" title="Role Name" [width]="5">
                         </kendo-grid-column>
-              
+
                         <kendo-grid-column [width]="1">
                           <ng-template kendoGridCellTemplate let-dataItem>
-                            <button mat-icon-button (click)="clickEdit(dataItem)">
-                                <mat-icon matTooltip="Update" class="mat-18" style="color:#bf7c00;">edit</mat-icon>
-                            </button>
+                            <div style="display: flex; justify-content: center;">
+                              <button mat-icon-button (click)="clickEdit(dataItem)">
+                                  <mat-icon matTooltip="Update" class="mat-18" style="color:#bf7c00;">edit</mat-icon>
+                              </button>
+                            </div>
                           </ng-template>
                         </kendo-grid-column>
-              
+                        
+                        <kendo-grid-column [width]="1">
+                          <ng-template kendoGridCellTemplate let-dataItem>
+                            <div style="display: flex; justify-content: center;">
+                              <button *ngIf="isSystemAdministrator" mat-icon-button
+                                [disabled]="isDeletingUsers" (click)="clickDelete(dataItem)">
+                                <mat-icon matTooltip="Delete" class="mat-18" style="color:#bf0000;">delete</mat-icon>
+                              </button>
+                            </div>
+                          </ng-template>
+                        </kendo-grid-column>
+                                             
                         <!-- <kendo-grid-pdf fileName="formCategory.pdf" [repeatHeaders]="true"></kendo-grid-pdf> -->
                         <!-- <kendo-grid-excel fileName="FormInbox.xlsx"></kendo-grid-excel> -->
                       </kendo-grid>
