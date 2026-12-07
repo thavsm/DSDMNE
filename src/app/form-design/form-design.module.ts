@@ -16,6 +16,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import {NgxSpinnerModule} from 'ngx-spinner';
 import { MatInputModule } from '@angular/material/input';
 import {MatListModule} from '@angular/material/list'
+import { MatSelectFilterModule } from 'mat-select-filter';
 @NgModule({
   declarations: [
     FormDesignerComponent
@@ -37,7 +38,8 @@ import {MatListModule} from '@angular/material/list'
     MatCheckboxModule,
     MatSelectModule,
     NgxSpinnerModule,
-    MatTooltipModule
+    MatTooltipModule,
+    MatSelectFilterModule
 
   ]
 })

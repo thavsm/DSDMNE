@@ -63,6 +63,13 @@ export class UserService {
     return this.http.get<any>(this.BaseURI + '/ApplicationUser');
   }
 
+  deleteUserByEmail(email: string): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(
+      `${this.BaseURI}/ApplicationUser/DeleteUserByEmail`,
+      { params: { email } }
+    );
+  }
+
   getAllFacilities(): Observable<any[]> {
     return this.http.get<any>(this.BaseURI + '/Facilities');
   }

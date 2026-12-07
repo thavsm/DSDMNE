@@ -1015,6 +1015,18 @@ export class AddFormComponent implements OnInit {
     }
   }
 
+  asArray(value: any): any[] {
+    return Array.isArray(value) ? value : [];
+  }
+
+  asListOptions(value: any): any[] {
+    if (Array.isArray(value)) {
+      return value;
+    }
+
+    return typeof value === "string" ? this.splitString(value) : [];
+  }
+
   savePad(item: any) {
     localStorage.setItem('imageData', item.data);
     const dialogRef = this.dialog.open(AddSignatureComponent, {

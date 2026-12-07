@@ -13,6 +13,7 @@ import { MatPaginator } from '@angular/material/paginator';
 import { merge } from 'rxjs';
 import { MatAccordion, MatExpansionPanel } from '@angular/material/expansion';
 import { AddBeneficiaryComponent } from './add-beneficiary.component';
+import * as ExcelJS from 'exceljs';
 declare var $: any;
 
 export interface DialogData {
@@ -96,6 +97,14 @@ export class EmbeddedFormComponent implements OnInit {
   @ViewChild('fileInput') fileInput: ElementRef;
   file: File = null;
   fileAttr = 'Choose File(Max Size:30MB)';
+  selectedFileName = '';
+  headersValid = false;
+  isValidatingFile = false;
+  isUploadingFile = false;
+  readonly maxFileSize = 30 * 1024 * 1024;
+  private fileSelectionRequest = 0;
+  private validatedWorkbook: ExcelJS.Workbook | null = null;
+  private validatedExcelRowCount = 0;
 
   @ViewChild('photoInput') photoInput: ElementRef;
   photoFile: File = null;
@@ -127,6 +136,8 @@ export class EmbeddedFormComponent implements OnInit {
   isCaptureOrEdit:string="No";
   DisplayOne: string = "Name";
   DisplayTwo: string = "Surname";
+
+
 
   constructor(public dialog: MatDialog, private service: FormbuilderService, private spinner: NgxSpinnerService, public dialogRef: MatDialogRef<FormAddComponent>, private userService: UserService) {
     this.IndicatorData = localStorage.getItem('IndicatorData') || '';
@@ -475,6 +486,7 @@ export class EmbeddedFormComponent implements OnInit {
       this.Message = 'Please capture indicator and save form, before capturing beneficiaries.';
     }
     
+
     });
 
 
@@ -482,7 +494,6 @@ export class EmbeddedFormComponent implements OnInit {
       });
       this.isPanelExpanded = true;
   }
-
   getFormID(){
     this.service.getFormIDProvince(this.userDetail.formData.provinceID).subscribe(forms => {
       this.FormIDTest = forms;
@@ -1492,8 +1503,8 @@ console.log('Fields: '+field["data"]);
       message: message
     }, {
       type: type,
-      delay: 1500,
-      timer: 1500,
+      delay: 4000,
+      timer: 4000,
       placement: {
         from: from,
         align: align
@@ -2768,5 +2779,656 @@ if (tempDate.getFullYear() !== yy || tempDate.getMonth() !== parseInt(idnumber.t
         });
       }
     })
+  }
+
+  //download excel template
+  downloadExcel() {
+    const link = document.createElement('a');
+    link.href = 'assets/Excel/Beneficiary_Details_Template.xlsx';
+    link.download = 'Beneficiary_Details_Template.xlsx';
+    link.click();
+  }
+
+  //normalize excel header
+  private normalizeExcelHeader(value: any): string {
+    return String(value == null ? '' : value).trim().replace(/\s+/g, ' ').toLowerCase();
+  }
+
+  //format excel date to yyyy-mm-dd
+  private formatExcelDate(value: any, displayedValue: string): string {
+    const date = value instanceof Date ? value : new Date(displayedValue);
+    if (Number.isNaN(date.getTime())) {
+      return '';
+    }
+
+    const year = date.getUTCFullYear();
+    const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(date.getUTCDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  //get beneficiary form pages and fields
+  private async getBeneficiaryPageFields(): Promise<any[]> {
+    const formId = 5152;
+    const pages = await this.service.getFormPages(formId).toPromise();
+
+    if (!Array.isArray(pages) || pages.length === 0) {
+      throw new Error('No beneficiary form pages were found.');
+    }
+
+    const containerTypes = new Set(['section', 'group', 'subSection', 'repeatgroup']);
+    const groupFieldsCache = new Map<string, any[]>();
+    const pageFieldsList: any[] = [];
+
+    const collectFields = async (
+      fields: any[],
+      collectedFields: any[],
+      visitedFieldIds: Set<string>,
+      ancestorGroups: Set<string>
+    ): Promise<void> => {
+      for (const field of fields || []) {
+        if (!field) {
+          continue;
+        }
+
+        const group = field.groupGUID;
+        if (Array.isArray(group)) {
+          await collectFields(group, collectedFields, visitedFieldIds, ancestorGroups);
+        } else if (group && group !== 'string') {
+          const groupId = String(group);
+          if (!ancestorGroups.has(groupId)) {
+            let groupFields = groupFieldsCache.get(groupId);
+            if (!groupFields) {
+              groupFields = await this.service.getFieldsInGroup(groupId).toPromise();
+              if (!Array.isArray(groupFields)) {
+                throw new Error(`Unable to load fields for group ${groupId}.`);
+              }
+              groupFieldsCache.set(groupId, groupFields);
+            }
+            const nestedGroups = new Set(ancestorGroups);
+            nestedGroups.add(groupId);
+            await collectFields(groupFields, collectedFields, visitedFieldIds, nestedGroups);
+          }
+        }
+
+        const fieldType = field.fieldType && field.fieldType.value;
+        const label = String(field.questionName || '').trim();
+        if (!containerTypes.has(fieldType) && label) {
+          const fieldId = field.fieldID == null ? '' : String(field.fieldID);
+          if (!fieldId || !visitedFieldIds.has(fieldId)) {
+            collectedFields.push(field);
+            if (fieldId) {
+              visitedFieldIds.add(fieldId);
+            }
+          }
+        }
+      }
+    };
+
+    for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+      const page = pages[pageIndex];
+      page.pageNumber = pageIndex;
+      const pageFields = await this.service.GetFieldsForEmbeddedCapturePerPage(page.pageGUID).toPromise();
+      if (!Array.isArray(pageFields)) {
+        throw new Error(`Unable to load fields for page ${page.pageGUID}.`);
+      }
+      const collectedFields: any[] = [];
+      await collectFields(pageFields, collectedFields, new Set<string>(), new Set<string>());
+      pageFieldsList.push({ page, fields: collectedFields });
+    }
+
+    if (!pageFieldsList.some(page => page.fields.length > 0)) {
+      throw new Error('No beneficiary input fields were found.');
+    }
+
+    return pageFieldsList;
+  }
+
+  //get beneficiary form field labels
+  private async getBeneficiaryFieldLabels(): Promise<string[]> {
+    const pageFields = await this.getBeneficiaryPageFields();
+    const labels = new Map<string, string>();
+
+    pageFields.forEach(page => {
+      page.fields.forEach(field => {
+        if (field.fieldType && field.fieldType.value === 'PageTitle') {
+          return;
+        }
+        const label = String(field.questionName || '').trim();
+        const normalizedLabel = this.normalizeExcelHeader(label);
+        if (normalizedLabel && !labels.has(normalizedLabel)) {
+          labels.set(normalizedLabel, label);
+        }
+      });
+    });
+
+    return Array.from(labels.values());
+  }
+
+  //get remaining beneficiary capacity limit based on TotalValue and current gridView length
+  private getRemainingBeneficiaryCapacity(): number | null {
+    const currentCount = Array.isArray(this.gridView) ? this.gridView.length : 0;
+    if (this.TotalValue === null || this.TotalValue === undefined || this.TotalValue === '') {
+      return null;
+    }
+
+    const totalValue = Number(this.TotalValue);
+    if (!Number.isFinite(totalValue) || totalValue < 0) {
+      return null;
+    }
+
+    return Math.max(0, totalValue - currentCount);
+  }
+
+  //get the number of non-empty rows in the Excel worksheet, excluding the header row
+  private async getExcelBeneficiaryRowCount(worksheet: ExcelJS.Worksheet): Promise<number> {
+    let rowCount = 0;
+
+    for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber++) {
+      const row = worksheet.getRow(rowNumber);
+      let hasValues = false;
+      row.eachCell({ includeEmpty: false }, cell => {
+        if (String(cell.text || '').trim()) {
+          hasValues = true;
+        }
+      });
+
+      if (hasValues) {
+        rowCount++;
+      }
+
+      if (rowNumber % 500 === 0) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
+    }
+
+    return rowCount;
+  }
+
+  private async findDuplicateExcelIdNumbers(
+    worksheet: ExcelJS.Worksheet,
+    pages: any[],
+    columns: Map<string, number>
+  ): Promise<Set<string>> {
+    const idNumberField = pages
+      .reduce((fields, page) => fields.concat(page.fields), [])
+      .find(field => field.fieldName === 'IDNumber');
+    const idNumberColumn = idNumberField
+      ? columns.get(this.normalizeExcelHeader(idNumberField.questionName))
+      : undefined;
+
+    if (idNumberColumn == null) {
+      return new Set<string>();
+    }
+
+    const seenIdNumbers = new Set<string>();
+    const duplicateIdNumbers = new Set<string>();
+    for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber++) {
+      const idNumber = String(worksheet.getRow(rowNumber).getCell(idNumberColumn).text || '').trim();
+      if (idNumber) {
+        if (seenIdNumbers.has(idNumber)) {
+          duplicateIdNumbers.add(idNumber);
+        } else {
+          seenIdNumbers.add(idNumber);
+        }
+      }
+
+      if (rowNumber % 500 === 0) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
+    }
+
+    return duplicateIdNumbers;
+  }
+
+  //validate the number of beneficiaries in the Excel file against the remaining capacity
+  private validateExcelBeneficiaryLimit(excelRowCount: number): boolean {
+    const remainingCapacity = this.getRemainingBeneficiaryCapacity();
+    if (remainingCapacity === null) {
+      this.file = null;
+      this.selectedFileName = '';
+      this.fileAttr = 'Choose File(Max Size:30MB)';
+      this.headersValid = false;
+      this.validatedWorkbook = null;
+      this.validatedExcelRowCount = 0;
+      this.showNotification('top','center','Please capture indicator and save form, before capturing beneficiaries.','','danger');
+      return false;
+    }
+
+    if (excelRowCount > remainingCapacity) {
+      this.file = null;
+      this.selectedFileName = '';
+      this.fileAttr = 'Choose File(Max Size:30MB)';
+      this.headersValid = false;
+      this.validatedWorkbook = null;
+      this.validatedExcelRowCount = 0;
+      this.showNotification(
+        'top','center',
+        `The Excel file contains ${excelRowCount} beneficiaries, but only ${remainingCapacity} beneficiary slot(s) remain. Please reduce the file and try again.`,
+        '',
+        'danger'
+      );
+      return false;
+    }
+
+    return true;
+  }
+
+  //handle file selection and validate headers 
+  async onFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const selectedFile = input.files && input.files[0];
+    const requestId = ++this.fileSelectionRequest;
+
+    this.file = null;
+    this.selectedFileName = '';
+    this.headersValid = false;
+    this.validatedWorkbook = null;
+    this.validatedExcelRowCount = 0;
+
+    if (!selectedFile) {
+      this.isValidatingFile = false;
+      return;
+    }
+
+    if (selectedFile.size > this.maxFileSize) {
+      this.isValidatingFile = false;
+      input.value = '';
+      this.showNotification('top','center','Invalid file size. File size must be 30MB or less.','','danger');
+      return;
+    }
+
+    this.isValidatingFile = true;
+
+    try {
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(await selectedFile.arrayBuffer());
+
+      const worksheet = workbook.worksheets[0];
+      if (!worksheet) {
+        throw new Error('The workbook does not contain a worksheet.');
+      }
+
+      const headers = new Set<string>();
+      worksheet.getRow(1).eachCell(cell => {
+        const header = this.normalizeExcelHeader(cell.text);
+        if (header) {
+          headers.add(header);
+        }
+      });
+
+      const fieldLabels = await this.getBeneficiaryFieldLabels();
+      const expectedHeaders = new Set(
+        fieldLabels.map(label => this.normalizeExcelHeader(label))
+      );
+      const missingLabels = fieldLabels.filter(
+        label => !headers.has(this.normalizeExcelHeader(label))
+      );
+      const extraHeaders = Array.from(headers).filter(
+        header => !expectedHeaders.has(header)
+      );
+
+      if (requestId !== this.fileSelectionRequest) {
+        return;
+      }
+
+      if (missingLabels.length > 0 || extraHeaders.length > 0) {
+        input.value = '';
+        this.showNotification('top','center','Invalid file format. Please download and use template file','','danger');
+        return;
+      }
+
+      const excelRowCount = await this.getExcelBeneficiaryRowCount(worksheet);
+      if (requestId !== this.fileSelectionRequest) {
+        return;
+      }
+
+      if (!this.validateExcelBeneficiaryLimit(excelRowCount)) {
+        input.value = '';
+        return;
+      }
+
+      this.file = selectedFile;
+      this.validatedWorkbook = workbook;
+      this.validatedExcelRowCount = excelRowCount;
+      this.selectedFileName = selectedFile.name;
+      this.fileAttr = selectedFile.name;
+      this.headersValid = true;
+      const beneficiaryLabel = excelRowCount === 1 ? 'beneficiary' : 'beneficiaries';
+      this.showNotification('top','center',`Selected file contains ${excelRowCount} ${beneficiaryLabel}`,'','success');
+    } 
+    catch (error) {
+      if (requestId !== this.fileSelectionRequest) {
+        return;
+      }
+
+      console.error('Excel beneficiary-header validation failed.', error);
+      this.validatedWorkbook = null;
+      this.validatedExcelRowCount = 0;
+      input.value = '';
+      this.showNotification('top','center','Unable to validate Excel file. Please choose a valid .xlsx file and try again.','','danger');
+    } finally {
+      if (requestId === this.fileSelectionRequest) {
+        this.isValidatingFile = false;
+      }
+    }
+  }
+
+  // upload beneficiaries from excel file
+  async uploadBeneficiariesFromExcel(): Promise<void> {
+    if (!this.file || !this.headersValid || this.isUploadingFile) {
+      return;
+    }
+
+    // Set the uploading state to true to prevent multiple uploads
+    this.isUploadingFile = true;
+    this.spinner.show();
+    const workbook = this.validatedWorkbook;
+    const worksheet = workbook && workbook.worksheets[0];
+    if (!worksheet) {
+      this.showNotification('top','center','The selected Excel file is no longer available. Please select it again.','','danger');
+      this.file = null;
+      this.selectedFileName = '';
+      this.fileAttr = 'Choose File(Max Size:30MB)';
+      this.headersValid = false;
+      this.validatedWorkbook = null;
+      this.validatedExcelRowCount = 0;
+      this.isUploadingFile = false;
+      this.spinner.hide();
+      return;
+    }
+
+    // Validate the number of beneficiaries in the Excel file against the remaining capacity
+    if (!this.validateExcelBeneficiaryLimit(this.validatedExcelRowCount)) {
+      this.file = null;
+      this.selectedFileName = '';
+      this.fileAttr = 'Choose File(Max Size:30MB)';
+      this.headersValid = false;
+      this.validatedWorkbook = null;
+      this.validatedExcelRowCount = 0;
+      this.isUploadingFile = false;
+      this.spinner.hide();
+      return;
+    }
+
+    // Proceed with the upload process
+    let createdRecords = 0;
+    let skippedInvalidIdRows = 0;
+    let skippedDuplicateRows = 0;
+    let skippedSpreadsheetDuplicateRows = 0;
+    const duplicateMessages = new Set<string>();
+    const currentMonth = new Date().getMonth() + 1;
+
+    // Check if the user profile is ready and the workbook contains a worksheet
+    try {
+      if (!this.userDetail || !this.userDetail.formData || !this.userDetail.formData.userID) {
+        throw new Error('Your user profile is not ready. Please try the upload again.');
+      }
+      const worksheet = workbook.worksheets[0];
+      if (!worksheet) {
+        throw new Error('The workbook does not contain a worksheet.');
+      }
+
+      // Map headers to column numbers
+      const columns = new Map<string, number>();
+      worksheet.getRow(1).eachCell((cell, columnNumber) => {
+        const header = this.normalizeExcelHeader(cell.text);
+        if (header) {
+          columns.set(header, columnNumber);
+        }
+      });
+      // Get the beneficiary form pages and fields
+      const pages = await this.getBeneficiaryPageFields();
+      const duplicateIdNumbers = await this.findDuplicateExcelIdNumbers(worksheet, pages, columns);
+      const idNumberField = pages
+        .reduce((fields, page) => fields.concat(page.fields), [])
+        .find(field => field.fieldName === 'IDNumber');
+      const idNumberColumn = idNumberField
+        ? columns.get(this.normalizeExcelHeader(idNumberField.questionName))
+        : undefined;
+
+      // Process each row in the worksheet, starting from the second row
+      for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber++) {
+        if (rowNumber % 100 === 0) {
+          await new Promise(resolve => setTimeout(resolve, 0));
+        }
+        const row = worksheet.getRow(rowNumber);
+        const rowValues = Array.from(columns.values()).map(columnNumber =>
+          String(row.getCell(columnNumber).text || '')
+        );
+        if (rowValues.every(value => !value.trim())) {
+          continue;
+        }
+        const spreadsheetIdNumber = idNumberColumn == null
+          ? ''
+          : String(row.getCell(idNumberColumn).text || '').trim();
+        if (spreadsheetIdNumber && duplicateIdNumbers.has(spreadsheetIdNumber)) {
+          skippedSpreadsheetDuplicateRows++;
+          continue;
+        }
+        const metadataByPage: any[] = [];
+        const missingRequiredFields = new Set<string>();
+        const invalidDateFields = new Set<string>();
+
+        // Process each page and its fields to extract metadata from the row
+        pages.forEach(page => {
+          const metadata: any[] = [];
+          page.fields.forEach(field => {
+            const copiedField = JSON.parse(JSON.stringify(field));
+            const normalizedLabel = this.normalizeExcelHeader(copiedField.questionName);
+            const columnNumber = columns.get(normalizedLabel);
+            const cell = columnNumber == null ? null : row.getCell(columnNumber);
+            const cellValue = cell ? String(cell.text || '') : '';
+            const fieldType = copiedField.fieldType && copiedField.fieldType.value;
+
+            copiedField.groupGUID = '';
+            copiedField.listValue = '';
+            if (fieldType === 'date') {
+              copiedField.data = cellValue.trim()
+                ? this.formatExcelDate(cell.value, cellValue)
+                : '';
+              if (cellValue.trim() && !copiedField.data) {
+                invalidDateFields.add(String(copiedField.questionName || 'Unnamed date field'));
+              }
+            } else if (fieldType === 'checkbox') {
+              copiedField.data = ['true', 'yes', '1', 'x'].includes(cellValue.trim().toLowerCase());
+            } else if (fieldType === 'link multi select') {
+              copiedField.data = cellValue
+                .split(',')
+                .map(value => value.trim())
+                .filter(Boolean)
+                .map(name => ({ name }));
+            } else if (fieldType === 'lexicon list') {
+              copiedField.data = cellValue.trim() ? { name: cellValue } : '';
+            } else {
+              copiedField.data = cellValue;
+            }
+
+            const validation = copiedField.fieldValidations && copiedField.fieldValidations[0];
+            if (
+              validation &&
+              validation.isRequired === true &&
+              copiedField.isAssigned === 1 &&
+              (copiedField.data == null ||
+                (typeof copiedField.data === 'string' && !copiedField.data.trim()) ||
+                (Array.isArray(copiedField.data) && copiedField.data.length === 0))
+            ) {
+              missingRequiredFields.add(String(copiedField.questionName || 'Unnamed field'));
+            }
+            metadata.push(copiedField);
+          });
+          metadataByPage.push({ page: page.page, metadata });
+        });
+
+        const idNumberField = metadataByPage
+          .reduce((fields, page) => fields.concat(page.metadata), [])
+          .find(field => field.fieldName === 'IDNumber');
+        const idNumber = idNumberField && idNumberField.data != null
+          ? String(idNumberField.data).trim()
+          : '';
+        const idValidationField = metadataByPage
+          .reduce((fields, page) => fields.concat(page.metadata), [])
+          .find(field =>
+            field.fieldName === 'ValidID' ||
+            this.normalizeExcelHeader(field.questionName) === 'validate id'
+          );
+        const idValidation = idValidationField && idValidationField.data != null
+          ? String(idValidationField.data).trim().toLowerCase()
+          : '';
+
+        if (idValidation === 'invalid') {
+          skippedInvalidIdRows++;
+          console.warn(`Skipped beneficiary spreadsheet row ${rowNumber}: Validate ID is invalid.`);
+          continue;
+        }
+
+        if (missingRequiredFields.size > 0 || invalidDateFields.size > 0) {
+          const reasons = [];
+          if (missingRequiredFields.size > 0) {
+            reasons.push(`missing required fields: ${Array.from(missingRequiredFields).join(', ')}`);
+          }
+          if (invalidDateFields.size > 0) {
+            reasons.push(`invalid dates: ${Array.from(invalidDateFields).join(', ')}`);
+          }
+          console.warn(`Skipped beneficiary spreadsheet row ${rowNumber}: ${reasons.join('; ')}.`);
+          continue;
+        }
+
+        // Check for duplicate ID numbers in the current month
+        if (idNumber) {
+          const duplicateResponse = await this.service.checkIDinMonth(
+            idNumber,
+            currentMonth,
+            this.EmbeddedFieldID,
+            this.districtID
+          ).toPromise();
+          if (duplicateResponse && String(duplicateResponse).trim() !== '') {
+            skippedDuplicateRows++;
+            const duplicateMessage = String(duplicateResponse).trim();
+            duplicateMessages.add(duplicateMessage);
+            console.warn(`Skipped beneficiary spreadsheet row ${rowNumber}: ${duplicateMessage}`);
+            continue;
+          }
+        }
+
+        // Create a new form capture record for the beneficiary
+        try {
+          const formCaptureData = {
+            formCaptureID: 0,
+            formName: '',
+            formID: 5152,
+            step: 'string',
+            sentBy: this.userDetail.formData.userID,
+            dateSent: 'string',
+            timeSent: 'string',
+            displayableOne: '',
+            displayableTwo: '',
+            geography: 0,
+            stage: 'string',
+            formTemplateName: 'string'
+          };
+          const response = await this.service.addCapturedForms(formCaptureData).toPromise();
+          const createdForm = JSON.parse(response);
+          if (!createdForm.formCaptureID) {
+            throw new Error('The server did not return a beneficiary record ID.');
+          }
+          createdRecords++;
+
+          // Save metadata for each page of the created form
+          for (const page of metadataByPage) {
+            const metadata = page.metadata.map(field => {
+              const fieldType = field.fieldType && field.fieldType.value;
+              if (fieldType === 'link multi select') {
+                field.data = Array.isArray(field.data)
+                  ? field.data.map(value => value.name).join(',')
+                  : '';
+              } else if (fieldType === 'lexicon list' && field.data && typeof field.data === 'object') {
+                field.data = field.data.name;
+              }
+              return field;
+            });
+            await this.service.saveFormMetadata(
+              createdForm.formCaptureID,
+              metadata,
+              this.userDetail.formData.userID
+            ).toPromise();
+
+            const pageStatus = {
+              userID: this.userDetail.formData.userID,
+              pageNumber: (parseInt(page.page.pageNumber, 10) + 1).toString(),
+              formCaptureID: createdForm.formCaptureID,
+              pageGUID: page.page.pageGUID
+            };
+            await this.service.modifyPageStatus(
+              createdForm.formCaptureID,
+              page.page.pageGUID,
+              pageStatus
+            ).toPromise();
+          }
+
+          await this.service.UpdateEmbeddedIndicator(
+            this.EmbeddedFieldID,
+            createdForm.formCaptureID,
+            this.EmbeddedParentID
+          ).toPromise();
+        } catch (error) {
+          console.error(`Failed to import beneficiary spreadsheet row ${rowNumber}.`, error);
+        }
+      }
+
+      if (createdRecords > 0) {
+        this.refreshFormsList();
+      }
+
+      const addedCount = createdRecords;
+      const duplicateSummary = [];
+      if (skippedSpreadsheetDuplicateRows > 0) {
+        duplicateSummary.push(
+          `${skippedSpreadsheetDuplicateRows} Excel row${skippedSpreadsheetDuplicateRows === 1 ? '' : 's'} containing duplicate ID number${skippedSpreadsheetDuplicateRows === 1 ? '' : 's'} ${skippedSpreadsheetDuplicateRows === 1 ? 'was' : 'were'} skipped. Please remove the duplicates from the file.`
+        );
+      }
+      if (skippedInvalidIdRows > 0) {
+        duplicateSummary.push(
+          `${skippedInvalidIdRows} row${skippedInvalidIdRows === 1 ? ' was' : 's were'} skipped because Validate ID was invalid.`
+        );
+      }
+      if (skippedDuplicateRows > 0) {
+        duplicateSummary.push(
+          `${skippedDuplicateRows} row${skippedDuplicateRows === 1 ? ' was' : 's were'} skipped because of duplicate ID numbers.`
+        );
+      }
+      duplicateSummary.push(...duplicateMessages);
+      const hasDuplicateIds = skippedDuplicateRows > 0 || skippedSpreadsheetDuplicateRows > 0;
+      const hasInvalidIds = skippedInvalidIdRows > 0;
+      this.showNotification(
+        'top',
+        'center',
+        (addedCount > 0
+          ? `${addedCount} beneficiary ${addedCount === 1 ? 'record was' : 'records were'} added.`
+          : 'No beneficiary records were added.') +
+          (duplicateSummary.length > 0 ? ` ${duplicateSummary.join(' ')}` : ''),
+        '',
+        hasDuplicateIds || hasInvalidIds || addedCount === 0 ? 'danger' : 'success'
+      );
+    } 
+    catch (error) {
+      console.error('Beneficiary Excel upload failed.', error);
+      if (createdRecords > 0) {
+        this.refreshFormsList();
+      }
+      this.showNotification('top','center',error && error.message ? error.message : 'Unable to upload beneficiary records.','','danger');
+    } 
+    finally {
+      this.isUploadingFile = false;
+      this.spinner.hide();
+      this.file = null;
+      this.selectedFileName = '';
+      this.headersValid = false;
+      this.validatedWorkbook = null;
+      this.validatedExcelRowCount = 0;
+      if (this.fileInput && this.fileInput.nativeElement) {
+        this.fileInput.nativeElement.value = '';
+      }
+    }
   }
 }

@@ -19,7 +19,7 @@
                   <ng-template kendoTreeListCellTemplate let-dataItem let-rowIndex="rowIndex">
                     <div class="row">
                       <div class="col">
-                        <label> ({{dataItem.completedForms}}) Facilities Captured</label>
+                        <label> ({{dataItem.totalCaptured}} / {{dataItem.totalForms}}) Facilities Captured</label>
                       </div>
                       <div class="col" *ngIf="dataItem.roleID!=0">
                         <!-- <button *ngIf="dataItem.levelID<=4262 && (dataItem.levelID==userDetail.formData.locationType) && dataItem.nonFacilityCaptured!=0 "
