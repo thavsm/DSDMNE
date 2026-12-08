@@ -7,17 +7,21 @@ import { MenurolesComponent } from '../menuroles/menuroles.component';
 import { MatDialog } from '@angular/material/dialog';
 import { RoleaccessComponent } from '../roleaccess/roleaccess.component';
 import { MatPaginator } from '@angular/material/paginator';
-import { PageSizeItem } from '@progress/kendo-angular-grid';
+import { PageSizeItem, RowClassArgs } from '@progress/kendo-angular-grid';
 import { NewroleComponent } from '../newrole/newrole.component';
 import { NgxSpinnerService } from 'ngx-spinner';
 import { ReportrolesComponent } from '../reportroles/reportroles.component';
+import Swal from 'sweetalert2';
+import { from, of } from 'rxjs';
+import { catchError, concatMap, map, toArray } from 'rxjs/operators';
 
 
 declare var $: any;
 
 @Component({
   selector: 'app-role-cmp',
-  templateUrl: './role.component.html'
+  templateUrl: './role.component.html',
+  styleUrls: ['./role.component.css']
 })
 
 export class RoleComponent implements OnInit {
@@ -27,6 +31,16 @@ export class RoleComponent implements OnInit {
   isValid = false;
   menuAdd: any;
   reportAdd : any;
+  public isSystemAdministrator = false;
+  public isDeletingRoles = false;
+  public selectedRoleIds: string[] = [];
+  public rowCallback = (context: RowClassArgs) => ({
+    'selected-role-row': this.isRoleSelected(context.dataItem)
+  });
+
+  get selectedRoleCount(): number {
+    return this.selectedRoleIds.length;
+  }
 
   @ViewChild(MatPaginator) paginator: MatPaginator;
 
@@ -44,8 +58,17 @@ export class RoleComponent implements OnInit {
   }
 
   public ngOnInit() {
-
     this.loadUsers();
+    this.service.getUserProfile().subscribe({
+      next: res => {
+        const roleId = Number(res['formData']['role']);
+        this.isSystemAdministrator = roleId === 3;
+      },
+      error: error => {
+        console.error('Failed to load user profile', error);
+        this.isSystemAdministrator = false;
+      }
+    });
   }
 
   loadUsers() {
@@ -53,6 +76,10 @@ export class RoleComponent implements OnInit {
     this.service.roleUsersCount().subscribe(
       res => {
         this.data = res;
+        const selectableRoleIds = new Set(
+          this.data.filter(role => this.canDeleteRole(role)).map(role => String(role.roleID))
+        );
+        this.selectedRoleIds = this.selectedRoleIds.filter(roleId => selectableRoleIds.has(roleId));
         this.spinner.hide();
       },
       err => {
@@ -197,6 +224,159 @@ timer: 1500,
 
     dialogRef.afterClosed().subscribe(result => {
       this.loadUsers();
+    });
+  }
+
+  canDeleteRole(item: any): boolean {
+    return this.isSystemAdministrator && Number(item.users) === 0;
+  }
+
+  isRoleSelected(item: any): boolean {
+    return this.selectedRoleIds.indexOf(String(item.roleID)) !== -1;
+  }
+
+  toggleRoleSelection(item: any): void {
+    if (!this.canDeleteRole(item) || this.isDeletingRoles) {
+      return;
+    }
+
+    const roleId = String(item.roleID);
+    this.selectedRoleIds = this.isRoleSelected(item)
+      ? this.selectedRoleIds.filter(selectedRoleId => selectedRoleId !== roleId)
+      : [...this.selectedRoleIds, roleId];
+  }
+
+  deleteSelectedRoles(): void {
+    const roles = (this.data || []).filter(
+      role => this.isRoleSelected(role) && this.canDeleteRole(role)
+    );
+    if (!this.isSystemAdministrator || this.isDeletingRoles || roles.length === 0) {
+      return;
+    }
+
+    const title = document.createElement('div');
+    title.style.color = '#ffffff';
+    title.style.fontWeight = '400';
+    title.style.textAlign = 'left';
+    title.textContent = roles.length === 1
+      ? 'Are you sure you want to delete this role?'
+      : 'Are you sure you want to delete these roles?';
+
+    roles.forEach(role => {
+      const roleName = document.createElement('span');
+      roleName.style.display = 'block';
+      roleName.style.color = '#ffeb3b';
+      roleName.style.fontWeight = '600';
+      roleName.style.marginTop = '4px';
+      roleName.textContent = role.role;
+      title.appendChild(roleName);
+    });
+
+    Swal.fire({
+      title,
+      showCancelButton: true,
+      confirmButtonText: 'Yes',
+      cancelButtonText: 'No',
+      toast: true,
+      position: 'top',
+      allowOutsideClick: false,
+      confirmButtonColor: '#000000',
+      cancelButtonColor: '#000000',
+      background: '#CA0B00'
+    }).then(result => {
+      if (result.value) {
+        this.deleteRoles(roles);
+      } else {
+        this.selectedRoleIds = [];
+      }
+    });
+  }
+
+  private deleteRoles(roles: any[]): void {
+    this.isDeletingRoles = true;
+    this.spinner.show();
+
+    from(roles).pipe(
+      concatMap(role => this.service.deleteRole(role.roleID).pipe(
+        map(() => ({ role, succeeded: true })),
+        catchError(error => {
+          console.error(`Failed to delete role ${role.role}`, error);
+          return of({ role, succeeded: false });
+        })
+      )),
+      toArray()
+    ).subscribe({
+      next: results => {
+        const deletedRoles = results.filter(result => result.succeeded);
+        const failedRoles = results.filter(result => !result.succeeded);
+        const deletedRoleIds = new Set(deletedRoles.map(result => String(result.role.roleID)));
+        this.selectedRoleIds = this.selectedRoleIds.filter(roleId => !deletedRoleIds.has(roleId));
+        this.isDeletingRoles = false;
+        this.loadUsers();
+
+        const failedNames = failedRoles.map(result => result.role.role).join(', ');
+        const message = failedRoles.length === 0
+          ? `${deletedRoles.length} role${deletedRoles.length === 1 ? '' : 's'} deleted successfully`
+          : `${deletedRoles.length} deleted; failed to delete ${failedNames}`;
+        this.showNotification('top', 'center', message, '', failedRoles.length ? 'danger' : 'success');
+      },
+      error: error => {
+        this.isDeletingRoles = false;
+        this.spinner.hide();
+        console.error('Failed to process selected role deletions', error);
+        this.showNotification('top', 'center', 'Unable to delete user roles.', '', 'danger');
+      }
+    });
+  }
+
+  clickDeleteRole(item: any): void {
+    if (!this.isSystemAdministrator || this.isDeletingRoles || item.users > 0) {
+      return;
+    }
+
+    const title = document.createElement('div');
+    title.style.color = '#ffffff';
+    title.style.fontWeight = '400';
+    title.style.textAlign = 'left';
+    title.textContent = 'Are you sure you want to delete this role?';
+
+    const roleName = document.createElement('span');
+    roleName.style.display = 'block';
+    roleName.style.color = '#ffeb3b';
+    roleName.style.fontWeight = '600';
+    roleName.style.marginTop = '4px';
+    roleName.textContent = item.role;
+    title.appendChild(roleName);
+
+    Swal.fire({
+      title,
+      showCancelButton: true,
+      confirmButtonText: 'Yes',
+      cancelButtonText: 'No',
+      toast: true,
+      position: 'top',
+      allowOutsideClick: false,
+      confirmButtonColor: '#000000',
+      cancelButtonColor: '#000000',
+      background: '#CA0B00'
+    }).then(result => {
+      if (result.value) {
+        this.isDeletingRoles = true;
+        this.spinner.show();
+        this.service.deleteRole(item.roleID).subscribe({
+          next: () => {
+            this.isDeletingRoles = false;
+            this.loadUsers();
+            this.showNotification('top', 'center', 'Role deleted successfully', '', 'success');
+          },
+          error: error => {
+            this.isDeletingRoles = false;
+            this.spinner.hide();
+            console.error('Failed to delete role', error);
+            this.showNotification('top', 'center', 'Unable to delete user role.', '', 'danger');
+          }
+        });
+      }
     });
   }
 }

@@ -70,6 +70,12 @@ export class UserService {
     );
   }
 
+  deleteRole(roleId: string) {
+  return this.http.delete(
+    `${this.BaseURI}/ApplicationUser/roles/${encodeURIComponent(roleId)}`
+  );
+ }
+
   getAllFacilities(): Observable<any[]> {
     return this.http.get<any>(this.BaseURI + '/Facilities');
   }

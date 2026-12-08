@@ -10,10 +10,24 @@
             <div class="card-body">
               <br>
               <br>
-              <button class="btn btn-md btn-primary" (click)="clickNewRole()">Add New Role</button>
+              <div class="role-grid-toolbar">
+                <button class="btn btn-md btn-primary" (click)="clickNewRole()">Add New Role</button>
+                <button *ngIf="isSystemAdministrator" mat-raised-button color="warn" type="button"
+                  [disabled]="selectedRoleCount === 0 || isDeletingRoles" (click)="deleteSelectedRoles()">
+                  Delete ({{ selectedRoleCount }})
+                </button>
+              </div>
               <div class="row">
                 <kendo-grid [kendoGridBinding]="data" [pageSize]="10" [pageable]="true" [height]="700"
-                  [filterable]="true" [sortable]="true" [groupable]="false">
+                  [filterable]="true" [sortable]="true" [groupable]="false" [rowClass]="rowCallback">
+
+                  <kendo-grid-column [width]="1">
+                    <ng-template kendoGridCellTemplate let-dataItem>
+                      <input *ngIf="canDeleteRole(dataItem)" type="checkbox" aria-label="Select role for deletion"
+                        [checked]="isRoleSelected(dataItem)" [disabled]="isDeletingRoles"
+                        (change)="toggleRoleSelection(dataItem)">
+                    </ng-template>
+                  </kendo-grid-column>
 
                   <kendo-grid-column field="role" title="Role" [width]="5">
                   </kendo-grid-column>
@@ -22,16 +36,32 @@
                   </kendo-grid-column>
                   <kendo-grid-column [width]="1">
                     <ng-template kendoGridCellTemplate let-dataItem>
-                      <button mat-icon-button (click)="clickEditAccess(dataItem)">
-                        <mat-icon matTooltip="Access Rights" class="mat-18" style="color:#bf7c00;">settings</mat-icon>
-                      </button>
+                      <div class="text-center">
+                        <button mat-icon-button (click)="clickEditAccess(dataItem)">
+                          <mat-icon matTooltip="Access Rights" class="mat-18" style="color:#bf7c00;">settings</mat-icon>
+                        </button>
+                      </div>
                     </ng-template>
                   </kendo-grid-column>
                   <kendo-grid-column [width]="1">
                     <ng-template kendoGridCellTemplate let-dataItem>
-                      <button mat-icon-button (click)="clickEditRole(dataItem)">
-                        <mat-icon matTooltip="Update" class="mat-18" style="color:#bf7c00;">edit</mat-icon>
-                      </button>
+                      <div class="text-center">
+                        <button mat-icon-button (click)="clickEditRole(dataItem)">
+                          <mat-icon matTooltip="Update" class="mat-18" style="color:#bf7c00;">edit</mat-icon>
+                        </button>
+                      </div>
+                    </ng-template>
+                  </kendo-grid-column>
+                  <kendo-grid-column [width]="1">
+                    <ng-template kendoGridCellTemplate let-dataItem>
+                      <div class="text-center">
+                        <button *ngIf="isSystemAdministrator" mat-icon-button aria-label="Delete role"
+                          [disabled]="isDeletingRoles || dataItem.users > 0"
+                          (click)="clickDeleteRole(dataItem)">
+                          <mat-icon matTooltip="Delete" class="mat-18"
+                            [style.color]="isDeletingRoles || dataItem.users > 0 ? '#9e9e9e' : '#bf0000'">delete</mat-icon>
+                        </button>
+                      </div>
                     </ng-template>
                   </kendo-grid-column>
                   <ng-template kendoPagerTemplate let-totalPages="totalPages" let-currentPage="currentPage">

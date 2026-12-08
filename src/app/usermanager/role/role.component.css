@@ -10,3 +10,26 @@
 ::ng-deep .k-pager-wrap {
     background-color: white;
 }
+
+.role-grid-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+::ng-deep .k-grid tr.selected-role-row > td {
+    background-color: #fce4e4;
+}
+
+::ng-deep .k-grid th:first-child,
+::ng-deep .k-grid td:first-child {
+    text-align: center;
+    vertical-align: middle;
+}
+
+::ng-deep .k-grid th:first-child input[type="checkbox"],
+::ng-deep .k-grid td:first-child input[type="checkbox"] {
+    margin: 0;
+    vertical-align: middle;
+}
